@@ -2,11 +2,11 @@
 import { useState, useEffect, useCallback, createContext, useContext } from 'react';
 import { 
   AppState, User, AttendanceRecord, Loan, PayrollRun, Role, 
-  PayslipItem, LoanStatus, Notification, LoanType, InterestMethod, AuditLog, CompanySettings, SalaryHistory, SalaryComponent 
+  PayslipItem, LoanStatus, Notification, LoanType, InterestMethod, AuditLog, CompanySettings, SalaryHistory, SalaryComponent, OvertimeRequest 
 } from '../types';
 import { encryptStorage, decryptStorage } from './security';
 import { migrateState } from './migration';
-import { INITIAL_USERS, INITIAL_LOANS, INITIAL_LOAN_TYPES, INITIAL_ATTENDANCE, INITIAL_PAYROLLS, INITIAL_NOTIFICATIONS, DEFAULT_COMPANY, INITIAL_PTKP_RATES, INITIAL_ALLOWANCE_TEMPLATES } from '../constants';
+import { INITIAL_USERS, INITIAL_LOANS, INITIAL_LOAN_TYPES, INITIAL_ATTENDANCE, INITIAL_PAYROLLS, INITIAL_NOTIFICATIONS, DEFAULT_COMPANY, INITIAL_PTKP_RATES, INITIAL_ALLOWANCE_TEMPLATES, INITIAL_OVERTIME_REQUESTS } from '../constants';
 import { calculateEmployeePayslip } from './finance';
 
 const STORAGE_KEY = 'paymaster_secure_v3';
@@ -19,6 +19,7 @@ const DEFAULT_STATE: AppState = {
   currentUser: null,
   users: INITIAL_USERS,
   attendance: INITIAL_ATTENDANCE,
+  overtimeRequests: INITIAL_OVERTIME_REQUESTS,
   loans: INITIAL_LOANS,
   loanTypes: INITIAL_LOAN_TYPES,
   payrolls: INITIAL_PAYROLLS,
@@ -43,15 +44,27 @@ interface StoreContextType extends AppState {
   deleteAllowanceTemplate: (id: string) => void;
 
   // User Management
+  addUser: (user: Omit<User, 'id' | 'joinDate' | 'documents' | 'salaryHistory'>) => void;
   updateUserRole: (userId: string, role: Role) => void;
   updateUserDetails: (userId: string, data: Partial<User>) => void;
   addSalaryHistory: (userId: string, record: SalaryHistory) => void;
+
+  // Documents
+  uploadDocument: (userId: string, name: string, fileData: string, type: 'IMAGE' | 'PDF') => void;
+  approveDocument: (userId: string, docId: string) => void;
+  rejectDocument: (userId: string, docId: string) => void;
+  deleteDocument: (userId: string, docId: string) => void;
 
   // Actions
   updateAttendance: (record: AttendanceRecord) => void;
   bulkUpdateAttendance: (records: AttendanceRecord[]) => void;
   importAttendance: (records: Partial<AttendanceRecord>[]) => void;
   
+  // Overtime
+  requestOvertime: (data: { date: string, duration: number, reason: string }) => void;
+  approveOvertime: (id: string) => void;
+  rejectOvertime: (id: string) => void;
+
   // Loans & Payroll
   addLoanType: (type: Omit<LoanType, 'id'>) => void;
   deleteLoanType: (id: string) => void;
@@ -191,6 +204,20 @@ export const useAppStore = () => {
   }, [addAuditLog]);
 
   // --- Users ---
+  const addUser = useCallback((userData: Omit<User, 'id' | 'joinDate' | 'documents' | 'salaryHistory'>) => {
+    setState(prev => {
+      const newUser: User = {
+        ...userData,
+        id: `u-${Date.now()}`,
+        joinDate: new Date().toISOString(),
+        documents: [],
+        salaryHistory: []
+      };
+      return { ...prev, users: [...prev.users, newUser] };
+    });
+    addAuditLog('ADD_USER', `Registered new employee: ${userData.name}`);
+  }, [addAuditLog]);
+
   const updateUserRole = useCallback((userId: string, role: Role) => {
     setState(prev => ({
       ...prev,
@@ -212,6 +239,67 @@ export const useAppStore = () => {
       ...prev,
       users: prev.users.map(u => u.id === userId ? { ...u, salaryHistory: [record, ...u.salaryHistory] } : u)
     }));
+  }, []);
+
+  // --- Documents ---
+  const uploadDocument = useCallback((userId: string, name: string, fileData: string, type: 'IMAGE' | 'PDF') => {
+    setState(prev => ({
+      ...prev,
+      users: prev.users.map(u => {
+        if (u.id !== userId) return u;
+        const newDoc = {
+          id: `doc-${Date.now()}`,
+          name,
+          type,
+          uploadedAt: new Date().toISOString(),
+          hasFile: true,
+          status: 'PENDING' as const
+        };
+        return { ...u, documents: [newDoc, ...(u.documents || [])] };
+      })
+    }));
+    addAuditLog('UPLOAD_DOC', `Document uploaded for user ${userId}`);
+  }, [addAuditLog]);
+
+  const approveDocument = useCallback((userId: string, docId: string) => {
+    setState(prev => ({
+      ...prev,
+      users: prev.users.map(u => {
+        if (u.id !== userId) return u;
+        return {
+          ...u,
+          documents: u.documents?.map(d => d.id === docId ? { ...d, status: 'APPROVED' as const } : d) || []
+        };
+      })
+    }));
+    addAuditLog('APPROVE_DOC', `Document ${docId} approved`);
+  }, [addAuditLog]);
+
+  const rejectDocument = useCallback((userId: string, docId: string) => {
+    setState(prev => ({
+        ...prev,
+        users: prev.users.map(u => {
+          if (u.id !== userId) return u;
+          return {
+            ...u,
+            documents: u.documents?.map(d => d.id === docId ? { ...d, status: 'REJECTED' as const } : d) || []
+          };
+        })
+      }));
+      addAuditLog('REJECT_DOC', `Document ${docId} rejected`);
+  }, [addAuditLog]);
+
+  const deleteDocument = useCallback((userId: string, docId: string) => {
+    setState(prev => ({
+        ...prev,
+        users: prev.users.map(u => {
+          if (u.id !== userId) return u;
+          return {
+            ...u,
+            documents: u.documents?.filter(d => d.id !== docId) || []
+          };
+        })
+      }));
   }, []);
 
   // --- Attendance ---
@@ -248,8 +336,132 @@ export const useAppStore = () => {
   }, [addAuditLog]);
 
   const importAttendance = useCallback((records: Partial<AttendanceRecord>[]) => {
-      // Simplified
-  }, []);
+      if (records.length === 0) return;
+      
+      let successCount = 0;
+      let blockedCount = 0;
+
+      setState(prev => {
+          const newAttendance = [...prev.attendance];
+          
+          records.forEach(rec => {
+              if (!rec.month || !rec.employeeId) return;
+              
+              // Check if locked
+              const isLocked = prev.payrolls.some(p => p.month === rec.month && p.isClosed);
+              if (isLocked) {
+                  blockedCount++;
+                  return;
+              }
+
+              // Find Existing
+              const existingIdx = newAttendance.findIndex(a => a.employeeId === rec.employeeId && a.month === rec.month);
+              
+              // Safe merge
+              const merged: AttendanceRecord = {
+                  id: existingIdx >= 0 ? newAttendance[existingIdx].id : `att-${Date.now()}-${Math.random()}`,
+                  employeeId: rec.employeeId,
+                  month: rec.month,
+                  workingDays: rec.workingDays ?? 22,
+                  presentDays: 0, // Recalculated below
+                  sickDays: rec.sickDays ?? 0,
+                  permissionDays: rec.permissionDays ?? 0,
+                  alphaDays: rec.alphaDays ?? 0,
+                  absentDays: 0, // Recalculated below
+                  overtimeHours: rec.overtimeHours ?? 0,
+                  lateArrivals: 0,
+                  shiftNightCount: 0,
+                  fieldTasks: 0
+              };
+
+              // Calculate Present & Absent
+              const totalAbsent = merged.sickDays + merged.permissionDays + merged.alphaDays;
+              merged.absentDays = totalAbsent;
+              merged.presentDays = Math.max(0, merged.workingDays - totalAbsent);
+
+              if (existingIdx >= 0) {
+                  newAttendance[existingIdx] = { ...newAttendance[existingIdx], ...merged };
+              } else {
+                  newAttendance.push(merged);
+              }
+              successCount++;
+          });
+
+          return { ...prev, attendance: newAttendance };
+      });
+
+      if (successCount > 0) addAuditLog('IMPORT_ATTENDANCE', `Imported ${successCount} records via CSV.`);
+      if (blockedCount > 0) addAuditLog('IMPORT_BLOCKED', `Skipped ${blockedCount} records (Payroll Locked).`);
+  }, [addAuditLog]);
+
+  // --- Overtime ---
+  const requestOvertime = useCallback((data: { date: string, duration: number, reason: string }) => {
+    setState(prev => {
+      if (!prev.currentUser) return prev;
+      const newRequest: OvertimeRequest = {
+        id: `ot-${Date.now()}`,
+        employeeId: prev.currentUser.id,
+        date: data.date,
+        duration: data.duration,
+        reason: data.reason,
+        status: 'PENDING'
+      };
+      return { ...prev, overtimeRequests: [newRequest, ...prev.overtimeRequests] };
+    });
+    addAuditLog('REQUEST_OVERTIME', 'Submitted new overtime request');
+  }, [addAuditLog]);
+
+  const approveOvertime = useCallback((id: string) => {
+    setState(prev => {
+      const req = prev.overtimeRequests.find(r => r.id === id);
+      if (!req || req.status !== 'PENDING') return prev;
+
+      // 1. Update Request Status
+      const updatedRequests = prev.overtimeRequests.map(r => 
+        r.id === id ? { ...r, status: 'APPROVED' as const, processedAt: new Date().toISOString() } : r
+      );
+
+      // 2. Auto-inject into Attendance Record
+      const month = req.date.slice(0, 7); // YYYY-MM
+      const existingAttIdx = prev.attendance.findIndex(a => a.employeeId === req.employeeId && a.month === month);
+      
+      let newAttendance = [...prev.attendance];
+      
+      if (existingAttIdx >= 0) {
+        // Update existing
+        const current = newAttendance[existingAttIdx];
+        newAttendance[existingAttIdx] = {
+          ...current,
+          overtimeHours: (current.overtimeHours || 0) + req.duration
+        };
+      } else {
+        // Create new record if not exists
+        newAttendance.push({
+          id: `att-${Date.now()}`,
+          employeeId: req.employeeId,
+          month: month,
+          workingDays: 22, // Default
+          presentDays: 22, 
+          sickDays: 0, permissionDays: 0, alphaDays: 0, absentDays: 0,
+          lateArrivals: 0, shiftNightCount: 0, fieldTasks: 0,
+          overtimeHours: req.duration
+        });
+      }
+
+      return { ...prev, overtimeRequests: updatedRequests, attendance: newAttendance };
+    });
+    addAuditLog('APPROVE_OVERTIME', `Approved overtime request ${id}`);
+  }, [addAuditLog]);
+
+  const rejectOvertime = useCallback((id: string) => {
+    setState(prev => ({
+      ...prev,
+      overtimeRequests: prev.overtimeRequests.map(r => 
+        r.id === id ? { ...r, status: 'REJECTED' as const, processedAt: new Date().toISOString() } : r
+      )
+    }));
+    addAuditLog('REJECT_OVERTIME', `Rejected overtime request ${id}`);
+  }, [addAuditLog]);
 
   // --- Loans ---
   const addLoanType = useCallback((type: Omit<LoanType, 'id'>) => {
@@ -375,11 +587,13 @@ export const useAppStore = () => {
     login, logout, addAuditLog,
     updateCompanySettings, updatePTKPRates, backupData, restoreData,
     addAllowanceTemplate, deleteAllowanceTemplate,
-    updateUserRole, updateUserDetails, addSalaryHistory,
+    addUser, updateUserRole, updateUserDetails, addSalaryHistory,
+    uploadDocument, approveDocument, rejectDocument, deleteDocument,
     updateAttendance, bulkUpdateAttendance, importAttendance,
     addLoanType, deleteLoanType, bulkDeleteLoanTypes, bulkToggleLoanTypeStatus,
     requestLoan, updateLoan, cancelLoan, approveLoan, rejectLoan,
     calculatePayrollDraft, closePayroll, savePayrollAnalysis,
+    requestOvertime, approveOvertime, rejectOvertime,
     markNotificationAsRead, markAllNotificationsAsRead
   };
 };

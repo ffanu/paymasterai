@@ -20,8 +20,16 @@ const Attendance = () => {
       id: '',
       employeeId: empId,
       month: selectedMonth,
+      workingDays: DEFAULT_WORKING_DAYS,
+      presentDays: DEFAULT_WORKING_DAYS,
+      sickDays: 0,
+      permissionDays: 0,
+      alphaDays: 0,
       absentDays: 0,
-      workingDays: DEFAULT_WORKING_DAYS
+      overtimeHours: 0,
+      lateArrivals: 0,
+      shiftNightCount: 0,
+      fieldTasks: 0
     };
   };
 

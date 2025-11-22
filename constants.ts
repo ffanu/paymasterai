@@ -1,5 +1,5 @@
 
-import { Role, User, Loan, AttendanceRecord, PayrollRun, LoanStatus, Notification, LoanType, InterestMethod, CompanySettings, PTKPStatus, TaxMethod, Division, SalaryComponent } from './types';
+import { Role, User, Loan, AttendanceRecord, PayrollRun, LoanStatus, Notification, LoanType, InterestMethod, CompanySettings, PTKPStatus, TaxMethod, Division, SalaryComponent, OvertimeRequest } from './types';
 
 export const DEFAULT_COMPANY: CompanySettings = {
   name: "PT. IndoNet Fiber Optic",
@@ -11,7 +11,14 @@ export const DEFAULT_COMPANY: CompanySettings = {
   overtimeMultiplierFirst: 1.5,
   overtimeMultiplierNext: 2.0,
   nightShiftIncentive: 50000,
-  fieldTaskIncentive: 25000
+  fieldTaskIncentive: 25000,
+  bcaSettings: {
+    isEnabled: false,
+    corporateId: '',
+    clientId: '',
+    clientSecret: '',
+    apiKey: ''
+  }
 };
 
 // PTKP 2024 Standards (Annual) - Initial State
@@ -27,10 +34,14 @@ export const INITIAL_PTKP_RATES: Record<string, number> = {
 };
 
 export const INITIAL_ALLOWANCE_TEMPLATES: SalaryComponent[] = [
-  { id: 'at1', name: 'Tunjangan Makan', amount: 500000, isTaxable: true, type: 'ALLOWANCE' },
+  { id: 'at1', name: 'Tunjangan Makan (Basic)', amount: 500000, isTaxable: true, type: 'ALLOWANCE' },
   { id: 'at2', name: 'Tunjangan Transport', amount: 750000, isTaxable: true, type: 'ALLOWANCE' },
   { id: 'at3', name: 'Tunjangan Jabatan', amount: 2000000, isTaxable: true, type: 'ALLOWANCE' },
-  { id: 'at4', name: 'Tunjangan Komunikasi', amount: 200000, isTaxable: false, type: 'ALLOWANCE' }
+  { id: 'at4', name: 'Tunjangan Komunikasi', amount: 200000, isTaxable: false, type: 'ALLOWANCE' },
+  { id: 'at5', name: 'Tunjangan Makan', amount: 700000, isTaxable: true, type: 'ALLOWANCE' },
+  { id: 'at6', name: 'Tunjangan Kehadiran', amount: 250000, isTaxable: true, type: 'ALLOWANCE' },
+  { id: 'at7', name: 'Bonus Tahunan', amount: 0, isTaxable: true, type: 'ALLOWANCE' },
+  { id: 'at8', name: 'Komisi Penjualan', amount: 0, isTaxable: true, type: 'ALLOWANCE' }
 ];
 
 export const INITIAL_USERS: User[] = [
@@ -48,6 +59,8 @@ export const INITIAL_USERS: User[] = [
     fixedAllowances: [
       { id: 'sa1', name: 'Tunjangan Jabatan', amount: 5000000, isTaxable: true, type: 'ALLOWANCE' }
     ],
+    bankName: 'BCA',
+    bankAccount: '1234567890',
     documents: [],
     salaryHistory: []
   },
@@ -65,6 +78,8 @@ export const INITIAL_USERS: User[] = [
     fixedAllowances: [
        { id: 'sa2', name: 'Tunjangan Transport', amount: 1000000, isTaxable: true, type: 'ALLOWANCE' }
     ],
+    bankName: 'BCA',
+    bankAccount: '0987654321',
     documents: [],
     salaryHistory: []
   },
@@ -80,6 +95,8 @@ export const INITIAL_USERS: User[] = [
     ptkpStatus: PTKPStatus.K1,
     taxMethod: TaxMethod.NET,
     fixedAllowances: [],
+    bankName: 'MANDIRI',
+    bankAccount: '1122334455',
     documents: [],
     salaryHistory: []
   },
@@ -95,6 +112,8 @@ export const INITIAL_USERS: User[] = [
     ptkpStatus: PTKPStatus.TK0,
     taxMethod: TaxMethod.GROSS,
     fixedAllowances: [],
+    bankName: 'BCA',
+    bankAccount: '5566778899',
     documents: [],
     salaryHistory: []
   }
@@ -144,5 +163,6 @@ export const INITIAL_LOANS: Loan[] = [
 export const INITIAL_ATTENDANCE: AttendanceRecord[] = [];
 export const INITIAL_PAYROLLS: PayrollRun[] = [];
 export const INITIAL_NOTIFICATIONS: Notification[] = [];
+export const INITIAL_OVERTIME_REQUESTS: OvertimeRequest[] = [];
 
 export const DEFAULT_WORKING_DAYS = 22;

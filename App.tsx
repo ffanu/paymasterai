@@ -9,6 +9,7 @@ import Login from './modules/auth/Login';
 import Dashboard from './modules/dashboard/Dashboard';
 import AttendancePage from './modules/attendance/AttendancePage';
 import LoansPage from './modules/loans/LoansPage';
+import OvertimePage from './modules/overtime/OvertimePage';
 import PayrollPage from './modules/payroll/PayrollPage';
 import UsersPage from './modules/users/UsersPage';
 import SettingsPage from './modules/settings/SettingsPage';
@@ -34,6 +35,7 @@ const AppContent = () => {
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="absensi" element={<Navigate to="/attendance" replace />} /> {/* Redirect legacy */}
         <Route path="loans" element={<LoansPage />} />
+        <Route path="overtime" element={<OvertimePage />} />
         <Route path="payroll" element={<PayrollPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="settings" element={<SettingsPage />} />

@@ -76,6 +76,7 @@ export interface EmployeeDocument {
   type: 'IMAGE' | 'PDF';
   uploadedAt: string;
   hasFile: boolean; 
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED';
 }
 
 export interface User {
@@ -120,6 +121,16 @@ export interface AttendanceRecord {
   lateArrivals: number;     // Count of lateness
   shiftNightCount: number;  // Shift Malam (Insentif)
   fieldTasks: number;       // Tugas Lapangan (Insentif ISP)
+}
+
+export interface OvertimeRequest {
+  id: string;
+  employeeId: string;
+  date: string; // YYYY-MM-DD
+  duration: number; // in Hours
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  processedAt?: string;
 }
 
 export interface LoanType {
@@ -179,6 +190,10 @@ export interface PayslipItem {
   workingDays: number;
   absentDays: number;
   attendanceDetail: string;      // "H:20 S:1 I:0 A:1"
+  
+  // Status
+  isTransfered?: boolean;
+  transferDate?: string;
 }
 
 export interface PayrollRun {
@@ -191,6 +206,7 @@ export interface PayrollRun {
   closedBy?: string;
   totalPayout: number;
   totalTax: number;
+  transferStatus?: 'PENDING' | 'PARTIAL' | 'COMPLETED';
 }
 
 export interface Notification {
@@ -211,6 +227,14 @@ export interface AuditLog {
   timestamp: string;
 }
 
+export interface BCASettings {
+  isEnabled: boolean;
+  corporateId: string;
+  clientId: string;
+  clientSecret: string;
+  apiKey: string;
+}
+
 export interface CompanySettings {
   name: string;
   address: string;
@@ -223,6 +247,7 @@ export interface CompanySettings {
   overtimeMultiplierNext: number;  // 2x
   nightShiftIncentive: number;  // Per shift
   fieldTaskIncentive: number;   // Per task
+  bcaSettings?: BCASettings;    // BCA Integration
 }
 
 export interface AppState {
@@ -233,6 +258,7 @@ export interface AppState {
   currentUser: User | null;
   users: User[];
   attendance: AttendanceRecord[];
+  overtimeRequests: OvertimeRequest[]; // New field
   loans: Loan[];
   loanTypes: LoanType[];
   payrolls: PayrollRun[];

@@ -224,6 +224,19 @@ const Dashboard = () => {
             icon: 'fa-user-clock'
         });
     }
+    
+    // Pending Documents
+    const pendingDocs = users.reduce((acc, u) => acc + (u.documents?.filter(d => d.status === 'PENDING').length || 0), 0);
+    if (pendingDocs > 0) {
+        alerts.push({
+            type: 'warning',
+            title: 'Verifikasi Dokumen',
+            msg: `${pendingDocs} dokumen karyawan menunggu persetujuan admin.`,
+            link: '/users',
+            icon: 'fa-file-contract'
+        });
+    }
+
   } else {
       // Employee Logic
       const myAttendance = attendance.find(a => a.employeeId === currentUser.id && a.month === currentMonth);

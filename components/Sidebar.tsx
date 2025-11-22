@@ -69,11 +69,19 @@ const Sidebar = () => {
               </>
             )}
           </NavLink>
+          <NavLink to="/overtime" className={linkClass}>
+             {({ isActive }) => (
+              <>
+                <i className={`fa-solid fa-stopwatch ${iconClass(isActive)}`}></i>
+                Lembur
+              </>
+            )}
+          </NavLink>
           <NavLink to="/payroll" className={linkClass}>
              {({ isActive }) => (
               <>
                 <i className={`fa-solid fa-file-invoice-dollar ${iconClass(isActive)}`}></i>
-                Penggajian
+                {isAdmin ? 'Penggajian' : 'History Gajian'}
               </>
             )}
           </NavLink>

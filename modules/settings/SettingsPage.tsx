@@ -1,21 +1,18 @@
-
 import React, { useState, useRef, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../../services/store';
-import { Role } from '../../types';
+import { Role, BCASettings } from '../../types';
 import { INITIAL_PTKP_RATES, DEFAULT_COMPANY } from '../../constants';
+import AllowanceManager from './AllowanceManager';
 
 const SettingsPage = () => {
-  const { currentUser, company, ptkpRates, allowanceTemplates, updateCompanySettings, updatePTKPRates, addAllowanceTemplate, deleteAllowanceTemplate, backupData, restoreData } = useStore();
-  const [searchParams] = useSearchParams();
+  const { currentUser, company, ptkpRates, updateCompanySettings, updatePTKPRates, backupData, restoreData } = useStore();
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'profile';
   
   // Initialize with fallback
   const [formData, setFormData] = useState(company || DEFAULT_COMPANY);
   const [ptkpData, setPtkpData] = useState(ptkpRates || INITIAL_PTKP_RATES);
-  
-  // New Allowance Form State
-  const [newAllowance, setNewAllowance] = useState({ name: '', amount: 0, isTaxable: true });
   
   const [isDirty, setIsDirty] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -36,6 +33,17 @@ const SettingsPage = () => {
       setIsDirty(true);
   };
 
+  const handleBCAChange = (field: keyof BCASettings, value: any) => {
+      setFormData(prev => ({
+          ...prev,
+          bcaSettings: {
+              ...prev.bcaSettings!,
+              [field]: value
+          }
+      }));
+      setIsDirty(true);
+  };
+
   const handlePtkpChange = (key: string, value: number) => {
       setPtkpData(prev => ({ ...prev, [key]: value }));
       setIsDirty(true);
@@ -48,19 +56,6 @@ const SettingsPage = () => {
       setIsDirty(false);
       alert("Pengaturan berhasil disimpan.");
   };
-  
-  const handleAddAllowance = (e: React.FormEvent) => {
-      e.preventDefault();
-      if (newAllowance.name && newAllowance.amount > 0) {
-          addAllowanceTemplate({
-              name: newAllowance.name,
-              amount: newAllowance.amount,
-              isTaxable: newAllowance.isTaxable,
-              type: 'ALLOWANCE'
-          });
-          setNewAllowance({ name: '', amount: 0, isTaxable: true });
-      }
-  };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
       if (e.target.files?.[0]) {
@@ -70,6 +65,12 @@ const SettingsPage = () => {
       }
   };
 
+  // Reusable Styles
+  const inputClass = "w-full border border-slate-300 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all shadow-sm text-slate-700 bg-white";
+  const labelClass = "block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5";
+  const cardClass = "bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden";
+  const tabClass = (isActive: boolean) => `px-6 py-3 text-sm font-bold border-b-2 transition-all duration-200 flex items-center gap-2 ${isActive ? 'border-blue-600 text-blue-600 bg-blue-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`;
+
   return (
     <div className="space-y-8 animate-in pb-12">
       <header>
@@ -78,40 +79,47 @@ const SettingsPage = () => {
       </header>
 
       {/* Tabs Header */}
-      <div className="flex gap-2 border-b border-slate-200 overflow-x-auto">
-          <button onClick={() => window.history.pushState(null,'', '?tab=profile')} className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${activeTab==='profile' ? 'border-blue-500 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
-              Profil Perusahaan
+      <div className="flex border-b border-slate-200 overflow-x-auto bg-white rounded-t-xl shadow-sm">
+          <button onClick={() => setSearchParams({ tab: 'profile' })} className={tabClass(activeTab==='profile')}>
+              <i className="fa-solid fa-building"></i> Profil Perusahaan
           </button>
-          <button onClick={() => window.history.pushState(null,'', '?tab=finance')} className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${activeTab==='finance' ? 'border-blue-500 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
-              PTKP & Lembur
+          <button onClick={() => setSearchParams({ tab: 'finance' })} className={tabClass(activeTab==='finance')}>
+              <i className="fa-solid fa-coins"></i> Keuangan & Gaji
           </button>
-          <button onClick={() => window.history.pushState(null,'', '?tab=allowance')} className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${activeTab==='allowance' ? 'border-blue-500 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
-              Tunjangan Tetap
+          <button onClick={() => setSearchParams({ tab: 'bank' })} className={tabClass(activeTab==='bank')}>
+              <i className="fa-solid fa-university"></i> Integrasi Bank
           </button>
-          <button onClick={() => window.history.pushState(null,'', '?tab=backup')} className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${activeTab==='backup' ? 'border-blue-500 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
-              Backup & Restore
+          <button onClick={() => setSearchParams({ tab: 'backup' })} className={tabClass(activeTab==='backup')}>
+              <i className="fa-solid fa-database"></i> Backup & Restore
           </button>
       </div>
 
-      <form onSubmit={handleSave}>
+      <form onSubmit={handleSave} className="space-y-6">
         {/* PROFILE TAB */}
         {activeTab === 'profile' && (
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm animate-in">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="col-span-2">
-                      <h3 className="font-bold text-slate-800 mb-4">Informasi Dasar</h3>
+          <div className={`${cardClass} p-8 animate-in`}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="col-span-1 md:col-span-2 border-b border-slate-100 pb-4 mb-2">
+                      <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center text-sm">
+                              <i className="fa-solid fa-id-card"></i>
+                          </div>
+                          Informasi Dasar
+                      </h3>
+                      <p className="text-sm text-slate-500 mt-1 ml-10">Detail identitas perusahaan untuk kop surat dan laporan.</p>
+                  </div>
+                  
+                  <div>
+                      <label className={labelClass}>Nama Perusahaan</label>
+                      <input type="text" value={formData.name} onChange={e => handleCompanyChange('name', e.target.value)} className={inputClass} required />
                   </div>
                   <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1">Nama Perusahaan</label>
-                      <input type="text" value={formData.name} onChange={e => handleCompanyChange('name', e.target.value)} className="input-field w-full border border-slate-300 p-2 rounded" required />
+                      <label className={labelClass}>Nomor Telepon</label>
+                      <input type="text" value={formData.phone} onChange={e => handleCompanyChange('phone', e.target.value)} className={inputClass} />
                   </div>
-                  <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1">Nomor Telepon</label>
-                      <input type="text" value={formData.phone} onChange={e => handleCompanyChange('phone', e.target.value)} className="input-field w-full border border-slate-300 p-2 rounded" />
-                  </div>
-                  <div className="col-span-2">
-                      <label className="block text-sm font-medium text-slate-700 mb-1">Alamat Lengkap</label>
-                      <textarea value={formData.address} onChange={e => handleCompanyChange('address', e.target.value)} rows={3} className="input-field w-full border border-slate-300 p-2 rounded" />
+                  <div className="col-span-1 md:col-span-2">
+                      <label className={labelClass}>Alamat Lengkap</label>
+                      <textarea value={formData.address} onChange={e => handleCompanyChange('address', e.target.value)} rows={3} className={inputClass} />
                   </div>
               </div>
           </div>
@@ -120,181 +128,209 @@ const SettingsPage = () => {
         {/* FINANCE TAB */}
         {activeTab === 'finance' && (
           <div className="space-y-6 animate-in">
-              <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-                  <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2"><i className="fa-solid fa-clock text-blue-500"></i> Pengaturan Lembur</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Overtime Section */}
+              <div className={`${cardClass} p-6`}>
+                  <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
+                      <i className="fa-solid fa-clock text-blue-500"></i> Pengaturan Lembur
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                       <div>
-                          <label className="block text-sm font-medium text-slate-700 mb-1">Pembagi Upah (Jam)</label>
-                          <input type="number" value={formData.overtimeRate} onChange={e => handleCompanyChange('overtimeRate', Number(e.target.value))} className="input-field w-full border border-slate-300 p-2 rounded" placeholder="173" />
+                          <label className={labelClass}>Pembagi Upah (Jam)</label>
+                          <div className="relative">
+                              <input type="number" value={formData.overtimeRate} onChange={e => handleCompanyChange('overtimeRate', Number(e.target.value))} className={inputClass} placeholder="173" />
+                              <span className="absolute right-3 top-2.5 text-slate-400 text-sm font-medium">Jam</span>
+                          </div>
                       </div>
                       <div>
-                          <label className="block text-sm font-medium text-slate-700 mb-1">Pengali Jam Pertama</label>
-                          <input type="number" step="0.1" value={formData.overtimeMultiplierFirst} onChange={e => handleCompanyChange('overtimeMultiplierFirst', Number(e.target.value))} className="input-field w-full border border-slate-300 p-2 rounded" />
+                          <label className={labelClass}>Pengali Jam Pertama</label>
+                          <input type="number" step="0.1" value={formData.overtimeMultiplierFirst} onChange={e => handleCompanyChange('overtimeMultiplierFirst', Number(e.target.value))} className={inputClass} />
                       </div>
                       <div>
-                          <label className="block text-sm font-medium text-slate-700 mb-1">Pengali Jam Berikutnya</label>
-                          <input type="number" step="0.1" value={formData.overtimeMultiplierNext} onChange={e => handleCompanyChange('overtimeMultiplierNext', Number(e.target.value))} className="input-field w-full border border-slate-300 p-2 rounded" />
+                          <label className={labelClass}>Pengali Jam Berikutnya</label>
+                          <input type="number" step="0.1" value={formData.overtimeMultiplierNext} onChange={e => handleCompanyChange('overtimeMultiplierNext', Number(e.target.value))} className={inputClass} />
                       </div>
                   </div>
               </div>
 
-              <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-                  <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2"><i className="fa-solid fa-calculator text-emerald-500"></i> Tarif PTKP (Tahunan)</h3>
+              {/* PTKP Section */}
+              <div className={`${cardClass} p-6`}>
+                  <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
+                      <i className="fa-solid fa-calculator text-emerald-500"></i> Tarif PTKP (Tahunan)
+                  </h3>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                       {Object.entries(ptkpData).map(([key, val]) => (
                           <div key={key}>
-                              <label className="block text-xs font-bold text-slate-500 mb-1">{key}</label>
+                              <label className={`${labelClass} text-slate-400`}>{key}</label>
                               <input 
                                 type="number" 
                                 value={val} 
                                 onChange={e => handlePtkpChange(key, Number(e.target.value))} 
-                                className="w-full border border-slate-200 rounded px-2 py-1 text-sm"
+                                className={`${inputClass} px-3 py-2 text-right font-mono`}
                               />
                           </div>
                       ))}
                   </div>
               </div>
 
-              <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-                   <h3 className="font-bold text-slate-800 mb-4">Insentif & BPJS</h3>
-                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Incentives Section */}
+              <div className={`${cardClass} p-6`}>
+                   <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
+                       <i className="fa-solid fa-sack-dollar text-amber-500"></i> Insentif & BPJS
+                   </h3>
+                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                       <div>
-                          <label className="block text-sm font-medium text-slate-700 mb-1">BPJS Karyawan (%)</label>
-                          <input type="number" step="0.1" value={formData.bpjsRate} onChange={e => handleCompanyChange('bpjsRate', Number(e.target.value))} className="input-field w-full border border-slate-300 p-2 rounded" />
+                          <label className={labelClass}>BPJS Karyawan (%)</label>
+                          <div className="relative">
+                              <input type="number" step="0.1" value={formData.bpjsRate} onChange={e => handleCompanyChange('bpjsRate', Number(e.target.value))} className={inputClass} />
+                              <span className="absolute right-3 top-2.5 text-slate-400 text-sm font-bold">%</span>
+                          </div>
                       </div>
                       <div>
-                          <label className="block text-sm font-medium text-slate-700 mb-1">Shift Malam (Rp)</label>
-                          <input type="number" value={formData.nightShiftIncentive} onChange={e => handleCompanyChange('nightShiftIncentive', Number(e.target.value))} className="input-field w-full border border-slate-300 p-2 rounded" />
+                          <label className={labelClass}>Shift Malam (Rp/Shift)</label>
+                          <input type="number" value={formData.nightShiftIncentive} onChange={e => handleCompanyChange('nightShiftIncentive', Number(e.target.value))} className={inputClass} />
                       </div>
                       <div>
-                          <label className="block text-sm font-medium text-slate-700 mb-1">Tugas Lapangan (Rp)</label>
-                          <input type="number" value={formData.fieldTaskIncentive} onChange={e => handleCompanyChange('fieldTaskIncentive', Number(e.target.value))} className="input-field w-full border border-slate-300 p-2 rounded" />
+                          <label className={labelClass}>Tugas Lapangan (Rp/Task)</label>
+                          <input type="number" value={formData.fieldTaskIncentive} onChange={e => handleCompanyChange('fieldTaskIncentive', Number(e.target.value))} className={inputClass} />
                       </div>
                    </div>
               </div>
+
+              {/* Salary Components Section (Merged from Allowance) */}
+              <AllowanceManager 
+                title="Manajemen Komponen Gaji" 
+                subtitle="Kelola template untuk tunjangan tetap, bonus, komisi, dan komponen pendapatan lainnya."
+              />
           </div>
         )}
 
-        {/* ALLOWANCE TAB */}
-        {activeTab === 'allowance' && (
-            <div className="space-y-6 animate-in">
-                <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-                    <h3 className="font-bold text-slate-800 mb-4">Tambah Tunjangan Baru</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-                        <div className="md:col-span-2">
-                            <label className="block text-sm font-medium text-slate-700 mb-1">Nama Tunjangan</label>
-                            <input 
-                                type="text" 
-                                value={newAllowance.name} 
-                                onChange={e => setNewAllowance({...newAllowance, name: e.target.value})}
-                                placeholder="Contoh: Tunjangan Makan"
-                                className="w-full border border-slate-300 rounded px-3 py-2"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">Nominal (Rp)</label>
-                            <input 
-                                type="number" 
-                                value={newAllowance.amount} 
-                                onChange={e => setNewAllowance({...newAllowance, amount: Number(e.target.value)})}
-                                className="w-full border border-slate-300 rounded px-3 py-2"
-                            />
-                        </div>
-                        <button onClick={handleAddAllowance} className="bg-blue-600 text-white px-4 py-2 rounded font-bold hover:bg-blue-700">
-                            <i className="fa-solid fa-plus mr-1"></i> Tambah
-                        </button>
+        {/* BANK INTEGRATION TAB */}
+        {activeTab === 'bank' && (
+            <div className={`${cardClass} p-8 animate-in`}>
+                <div className="flex items-center gap-3 mb-6 border-b border-slate-100 pb-4">
+                    <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-xl">
+                        <i className="fa-solid fa-building-columns"></i>
                     </div>
-                    <div className="mt-3">
-                        <label className="flex items-center gap-2 text-sm text-slate-700">
-                            <input 
-                                type="checkbox" 
-                                checked={newAllowance.isTaxable} 
-                                onChange={e => setNewAllowance({...newAllowance, isTaxable: e.target.checked})}
-                                className="rounded text-blue-600 focus:ring-blue-500"
-                            />
-                            Kena Pajak (Taxable)
-                        </label>
+                    <div>
+                        <h2 className="text-lg font-bold text-slate-800">Integrasi Payroll BCA</h2>
+                        <p className="text-xs text-slate-500">Konfigurasi API Key untuk transfer gaji otomatis ke karyawan</p>
                     </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                    <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                            <tr>
-                                <th className="px-6 py-4">Nama Komponen</th>
-                                <th className="px-6 py-4">Nominal (Default)</th>
-                                <th className="px-6 py-4">Pajak</th>
-                                <th className="px-6 py-4 text-right">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                            {allowanceTemplates && allowanceTemplates.length > 0 ? (
-                                allowanceTemplates.map(t => (
-                                    <tr key={t.id} className="hover:bg-slate-50">
-                                        <td className="px-6 py-4 font-medium text-slate-800">{t.name}</td>
-                                        <td className="px-6 py-4 text-slate-600">Rp {t.amount.toLocaleString('id-ID')}</td>
-                                        <td className="px-6 py-4">
-                                            {t.isTaxable ? 
-                                                <span className="bg-red-100 text-red-700 text-xs px-2 py-1 rounded font-bold">Ya</span> : 
-                                                <span className="bg-emerald-100 text-emerald-700 text-xs px-2 py-1 rounded font-bold">Tidak</span>
-                                            }
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <button 
-                                                type="button"
-                                                onClick={() => {
-                                                    if(confirm(`Hapus ${t.name}? Karyawan yang sudah memiliki tunjangan ini tidak akan terpengaruh.`)) {
-                                                        deleteAllowanceTemplate(t.id);
-                                                    }
-                                                }} 
-                                                className="text-red-400 hover:text-red-600"
-                                            >
-                                                <i className="fa-solid fa-trash"></i>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))
-                            ) : (
-                                <tr><td colSpan={4} className="p-6 text-center text-slate-400">Belum ada template tunjangan.</td></tr>
-                            )}
-                        </tbody>
-                    </table>
+                <div className="bg-blue-50 p-4 rounded-lg border border-blue-100 mb-6 flex items-start gap-3">
+                    <i className="fa-solid fa-circle-info text-blue-500 mt-0.5"></i>
+                    <p className="text-sm text-blue-700">
+                        Fitur ini menggunakan API BCA untuk melakukan transfer massal. Pastikan Anda telah mendaftarkan Corporate ID dan mendapatkan kredensial API dari portal developer BCA.
+                    </p>
+                </div>
+
+                <div className="space-y-4">
+                    <div className="flex items-center gap-3 mb-4">
+                        <label className="relative inline-flex items-center cursor-pointer">
+                            <input 
+                                type="checkbox" 
+                                checked={formData.bcaSettings?.isEnabled} 
+                                onChange={e => handleBCAChange('isEnabled', e.target.checked)}
+                                className="sr-only peer" 
+                            />
+                            <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                            <span className="ml-3 text-sm font-medium text-slate-700">Aktifkan Integrasi BCA</span>
+                        </label>
+                    </div>
+
+                    <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 transition-opacity ${!formData.bcaSettings?.isEnabled ? 'opacity-50 pointer-events-none' : ''}`}>
+                        <div>
+                            <label className={labelClass}>Corporate ID</label>
+                            <input 
+                                type="text" 
+                                value={formData.bcaSettings?.corporateId || ''} 
+                                onChange={e => handleBCAChange('corporateId', e.target.value)} 
+                                className={inputClass} 
+                                placeholder="Contoh: BCA12345"
+                            />
+                        </div>
+                        <div>
+                            <label className={labelClass}>Client ID</label>
+                            <input 
+                                type="password" 
+                                value={formData.bcaSettings?.clientId || ''} 
+                                onChange={e => handleBCAChange('clientId', e.target.value)} 
+                                className={inputClass} 
+                                placeholder="••••••••"
+                            />
+                        </div>
+                        <div>
+                            <label className={labelClass}>Client Secret</label>
+                            <input 
+                                type="password" 
+                                value={formData.bcaSettings?.clientSecret || ''} 
+                                onChange={e => handleBCAChange('clientSecret', e.target.value)} 
+                                className={inputClass} 
+                                placeholder="••••••••"
+                            />
+                        </div>
+                        <div>
+                            <label className={labelClass}>API Key</label>
+                            <input 
+                                type="password" 
+                                value={formData.bcaSettings?.apiKey || ''} 
+                                onChange={e => handleBCAChange('apiKey', e.target.value)} 
+                                className={inputClass} 
+                                placeholder="••••••••"
+                            />
+                        </div>
+                    </div>
                 </div>
             </div>
         )}
 
         {/* BACKUP TAB */}
         {activeTab === 'backup' && (
-            <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm animate-in">
-                <h2 className="text-lg font-bold text-slate-800 mb-4">Pemeliharaan Sistem</h2>
+            <div className={`${cardClass} p-8 animate-in`}>
+                <h2 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
+                    <i className="fa-solid fa-shield-halved text-blue-500"></i> Pemeliharaan & Keamanan Data
+                </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="bg-blue-50 p-6 rounded-xl border border-blue-100">
-                        <h3 className="font-bold text-blue-900 mb-2"><i className="fa-solid fa-download mr-2"></i>Backup Data</h3>
-                        <p className="text-sm text-blue-700 mb-4">Unduh file .enc terenkripsi berisi seluruh data database.</p>
-                        <button type="button" onClick={backupData} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-blue-700">
-                            Download Backup
+                    <div className="bg-blue-50 p-6 rounded-xl border border-blue-100 relative overflow-hidden group">
+                        <div className="absolute right-0 top-0 p-4 text-blue-200 opacity-20 text-6xl group-hover:scale-110 transition-transform">
+                            <i className="fa-solid fa-cloud-arrow-down"></i>
+                        </div>
+                        <h3 className="font-bold text-blue-900 mb-2 text-lg">Backup Data</h3>
+                        <p className="text-sm text-blue-700 mb-6 leading-relaxed">
+                            Unduh file terenkripsi (.enc) yang berisi seluruh database sistem (Karyawan, Absensi, Gaji).
+                            Simpan file ini di tempat aman.
+                        </p>
+                        <button type="button" onClick={backupData} className="bg-blue-600 text-white px-5 py-2.5 rounded-lg text-sm font-bold hover:bg-blue-700 shadow-md transition-all flex items-center gap-2">
+                            <i className="fa-solid fa-download"></i> Download Backup
                         </button>
                     </div>
-                    <div className="bg-amber-50 p-6 rounded-xl border border-amber-100">
-                        <h3 className="font-bold text-amber-900 mb-2"><i className="fa-solid fa-upload mr-2"></i>Restore Data</h3>
-                        <p className="text-sm text-amber-700 mb-4">Pulihkan sistem dari file backup sebelumnya.</p>
+                    
+                    <div className="bg-amber-50 p-6 rounded-xl border border-amber-100 relative overflow-hidden group">
+                        <div className="absolute right-0 top-0 p-4 text-amber-200 opacity-20 text-6xl group-hover:scale-110 transition-transform">
+                            <i className="fa-solid fa-cloud-arrow-up"></i>
+                        </div>
+                        <h3 className="font-bold text-amber-900 mb-2 text-lg">Restore Data</h3>
+                        <p className="text-sm text-amber-800 mb-6 leading-relaxed">
+                            Pulihkan sistem dari file backup sebelumnya. <br/>
+                            <span className="font-bold text-red-600">Perhatian:</span> Tindakan ini akan menimpa data saat ini.
+                        </p>
                         <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".enc,.json" className="hidden" />
-                        <button type="button" onClick={() => fileInputRef.current?.click()} className="bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-amber-700">
-                            Upload File
+                        <button type="button" onClick={() => fileInputRef.current?.click()} className="bg-amber-600 text-white px-5 py-2.5 rounded-lg text-sm font-bold hover:bg-amber-700 shadow-md transition-all flex items-center gap-2">
+                            <i className="fa-solid fa-upload"></i> Upload File Restore
                         </button>
                     </div>
                 </div>
             </div>
         )}
 
-        {activeTab !== 'backup' && activeTab !== 'allowance' && (
-            <div className="mt-6 flex justify-end">
+        {activeTab !== 'backup' && (
+            <div className="fixed bottom-6 right-6 md:absolute md:bottom-auto md:right-0 md:mt-6 flex justify-end z-10">
                 <button 
                     type="submit"
                     disabled={!isDirty}
-                    className={`px-6 py-2 rounded-lg font-bold shadow-md transition-all ${isDirty ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}`}
+                    className={`px-8 py-3 rounded-xl font-bold shadow-lg transition-all flex items-center gap-2 transform hover:-translate-y-1 ${isDirty ? 'bg-blue-600 text-white hover:bg-blue-700 hover:shadow-blue-500/30' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}
                 >
-                    Simpan Perubahan
+                    <i className="fa-solid fa-save"></i> Simpan Perubahan
                 </button>
             </div>
         )}
